@@ -50,9 +50,8 @@ function onFileChange(event) {
   border: 2px dashed var(--ui-grey);
   background-color: var(--ui-anthracite);
   border-radius: 12px;
-  padding: 40px;
+  padding: 80px;
   text-align: center;
-  margin-bottom: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,5 +76,11 @@ function onFileChange(event) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .upload-zone {
+    padding: 30px;
+  }
 }
 </style>

@@ -80,7 +80,6 @@ onUnmounted(() => {
       <div class="header-left">
         <h2>Results</h2>
         <button id="settings-button" 
-          v-if="props.results?.status=='done'"
           @click="showSettingsModal">
           Settings
         </button>

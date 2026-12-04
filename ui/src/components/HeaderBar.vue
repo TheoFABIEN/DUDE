@@ -16,7 +16,7 @@ function showDownloadModal() {
 
 <template>
   <header class="header">
-    <h1>D.U.D.E.</h1>
+    <h1><a id="main_title" href="https://github.com/TheoFABIEN/DUDE" target="_blank">D.U.D.E.</a></h1>
     <div v-if="props.results?.status === 'done'" class="actions">
       <button @click="showDownloadModal" class="dl-button">
         <img src="@/assets/downloadIcon.svg" alt="" class="icon"/>
@@ -40,5 +40,11 @@ function showDownloadModal() {
 }
 .icon {
   transform: translateY(1px);
+}
+#main_title {
+  color: var(--ui-pearl);
+  text-decoration: none;
+  transition: 0.2s;
+  &:hover {color: var(--ui-amber);}
 }
 </style>

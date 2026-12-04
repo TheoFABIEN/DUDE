@@ -6,6 +6,7 @@ import UploadZone from '@/components/UploadZone.vue'
 import ResultsPanel from '@/components/ResultsPanel.vue'
 import DownloadModal from '@/components/DownloadModal.vue'
 import SettingsModal from '@/components/SettingsModal.vue'
+import ClassifOptions from './components/ClassifOptions.vue'
 
 const results = ref(null)
 const isDownloadModalOpen = ref(false)
@@ -28,7 +29,14 @@ function closeSettingsModal() {isSettingsModalOpen.value = false}
 <template>
   <div class="app-container">
     <HeaderBar :results="results" @openDownloadModal="openDownloadModal"/>
-    <UploadZone @files-uploaded="handleUpload" />
+    <div id="upload-options-container">
+      <div class="upload-options-child">
+        <UploadZone @files-uploaded="handleUpload"/>
+      </div>
+      <div class="upload-options-child" id="textbox-for-classif-options">
+        <ClassifOptions/>
+      </div>
+    </div>
     <ResultsPanel :results="results" @openSettingsModal="openSettingsModal"/>
     <DownloadModal 
       v-if="isDownloadModalOpen" 
@@ -45,8 +53,34 @@ function closeSettingsModal() {isSettingsModalOpen.value = false}
 
 <style scoped>
 .app-container {
-  padding: 20px;
-  max-width: 1000px;
+  max-width: 1300px;
   margin: auto;
+}
+#upload-options-container {
+  padding: 20px;
+  display: flex;
+  gap: 30px;
+  padding-bottom: 30px;
+}
+.upload-options-child {
+  flex: 1;
+  width: 50%;
+}
+
+#textbox-for-classif-options {
+  border-radius: 12px;
+  padding: 0px;
+}
+
+@media (max-width: 768px) {
+  #upload-options-container {
+    flex-direction: column;
+    align-items: center;
+  }
+  .upload-options-child {
+    width: 80%; 
+  }
+  .upload-options-child:first-child { order: 2; }
+  .upload-options-child:last-child { order: 1; }
 }
 </style>
