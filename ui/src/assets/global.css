@@ -5,6 +5,7 @@
     --ui-darkblue: #0D1117;
     --ui-green: #2ECC71;
     --ui-amber: #FFB347;
+    --ui-amber-dark: #c38836;
 }
 
 body {
@@ -15,8 +16,8 @@ body {
 }
 
 button, label {
-  color: var(--ui-pearl);
-  background-color: var(--ui-grey);
+  color: #fff; 
+  background-color: var(--ui-amber-dark);
   border: none;
   border-radius: 6px;
   &:hover {
