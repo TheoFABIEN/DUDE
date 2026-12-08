@@ -7,10 +7,12 @@ import ResultsPanel from '@/components/ResultsPanel.vue'
 import DownloadModal from '@/components/DownloadModal.vue'
 import SettingsModal from '@/components/SettingsModal.vue'
 import ClassifOptions from './components/ClassifOptions.vue'
+import SpecialistModal from './components/SpecialistModal.vue'
 
 const results = ref(null)
 const isDownloadModalOpen = ref(false)
 const isSettingsModalOpen = ref(false)
+const isSpecialistModalOpen = ref(false)
 
 async function handleUpload(file) {
   results.value = { status: 'uploading' }
@@ -23,6 +25,9 @@ function closeDownloadModal() {isDownloadModalOpen.value = false}
 
 function openSettingsModal() {isSettingsModalOpen.value = true}
 function closeSettingsModal() {isSettingsModalOpen.value = false}
+
+function openSpecialistModal() {isSpecialistModalOpen.value = true}
+function closeSpecialistModal() {isSpecialistModalOpen.value = false}
 </script>
 
 
@@ -34,7 +39,7 @@ function closeSettingsModal() {isSettingsModalOpen.value = false}
         <UploadZone @files-uploaded="handleUpload"/>
       </div>
       <div class="upload-options-child" id="textbox-for-classif-options">
-        <ClassifOptions/>
+        <ClassifOptions @openSpecialistModal="openSpecialistModal"/>
       </div>
     </div>
     <ResultsPanel :results="results" @openSettingsModal="openSettingsModal"/>
@@ -47,6 +52,10 @@ function closeSettingsModal() {isSettingsModalOpen.value = false}
       v-if="isSettingsModalOpen"
       @close="closeSettingsModal">
     </SettingsModal>
+    <SpecialistModal
+      v-if="isSpecialistModalOpen"
+      @close="closeSpecialistModal">
+    </SpecialistModal>
   </div>
 </template>
 

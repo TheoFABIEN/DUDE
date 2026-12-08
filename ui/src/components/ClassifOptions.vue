@@ -1,10 +1,16 @@
 <script setup>
+const emits = defineEmits([
+  'openSpecialistModal'
+])
+function showSpecialistModal() {
+  emits('openSpecialistModal')
+}
 </script>
 
 <template>
     <div id="text-zone">
         <h1>Identification</h1>
-        <button>
+        <button @click="showSpecialistModal">
             Select a specialist
         </button>
         to unlock improved performances for a given taxon.
