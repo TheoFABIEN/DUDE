@@ -102,6 +102,8 @@ function closeSpecialistModal() {isSpecialistModalOpen.value = false}
 .app-container {
   max-width: 1300px;
   margin: auto;
+  padding-left: 20px;
+  padding-right: 20px;
 }
 #upload-options-container {
   padding: 20px;
