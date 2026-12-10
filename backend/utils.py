@@ -13,6 +13,7 @@ from torch import cuda
 from fastapi.responses import StreamingResponse
 from flatbug_detection import predict, predict_cpu
 from bioclip_classification import classify_boxes
+from specialist_classification import classify_with_fallback
 
 
 def natural_sort_key(s):
@@ -22,7 +23,7 @@ def natural_sort_key(s):
         for text in re.split(r'(\d+)', s)
     ]
 
-def process_single_image(fpath, i, job_path, job_id, state):
+def process_single_image(fpath, i, job_path, job_id, state, specialist=None):
     """ Helper to process an individual image """
     img = Image.open(fpath).convert("RGB")
     img_filename = f"img_{i}.jpg"
@@ -39,20 +40,23 @@ def process_single_image(fpath, i, job_path, job_id, state):
     #####   CLASSIFICATION   #####
     cuda.empty_cache()
     boxes = pred["boxes"]
-    objects = []
-    for j, (box, cls) in enumerate(
-        zip(
-            boxes,
-            classify_boxes(img, boxes, state.classifier)
+
+    if specialist is None:
+        classifications = classify_boxes(img, boxes, state.classifier)
+    else:
+        classifications = classify_with_fallback(
+            img, boxes, state.extractor, specialist, state.classifier
         )
-    ):
+    objects = []
+    for j, (box, cls) in enumerate(zip(boxes, classifications)):
         crop_name = f"crop_{i}_{j}.jpg"
         img.crop(box).save(os.path.join(job_path, crop_name), "JPEG")
         objects.append({
             "bbox": box,
             "crop_url": f"/api/static/{job_id}/{crop_name}",
             "pred": cls["pred"],
-            "top_k": cls["top_k"]
+            "top_k": cls["top_k"],
+            "source": cls.get("source", "bioclip2")
         })
 
     return {

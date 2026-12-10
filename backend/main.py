@@ -10,16 +10,31 @@ import os
 import shutil
 import uuid
 import tempfile
+import threading
+from collections import OrderedDict # used for specialists loading management
 from torch import cuda
-from fastapi import FastAPI, File, UploadFile, BackgroundTasks
+from fastapi import FastAPI, File, Form, UploadFile, BackgroundTasks
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from flatbug_detection import load_model, load_model_cpu
 from bioclip_classification import load_classifier
+from specialist_classification import (load_open_clip_embeddings_extractor,
+    load_specialist, check_compatibility)
 from utils import natural_sort_key, process_single_image, generate_coco, generate_default
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SPECIALISTS = {
+    "carabidae": {
+        "name": "Carabidae",
+        "description": "A Carabidae specialist trained by the Demecol team.",
+        "path": os.path.join(
+            BASE_DIR, "DUDE_specialists", "Carabidae_specialist", "linear_head.pt"
+        )
+    }
+}
+MAX_LOADED_SPECIALISTS = max(1, int(os.getenv("DUDE_MAX_LOADED_SPECIALISTS", "3")))
 
 os.makedirs("/tmp/jobs", exist_ok = True)
 
@@ -31,8 +46,39 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
-
 app.mount("/static", StaticFiles(directory="/tmp/jobs"), name="static")
+
+
+_load_lock = threading.Lock()
+
+def get_specialist(spec_id):
+    """
+    Returns the requested specialist, loading the open_clip extractor and
+    the specialist weights on first use. When more than
+    MAX_LOADED_SPECIALISTS are loaded, the least recently used is evicted.
+    Returns None if the id is unknown.
+    """
+    if spec_id not in SPECIALISTS:
+        return None
+    with _load_lock:
+        if app.state.extractor is None:
+            app.state.extractor = load_open_clip_embeddings_extractor(
+                app.state.device
+            )
+        specialists = app.state.specialists
+        if spec_id in specialists:
+            specialists.move_to_end(spec_id)  # now the most recently used
+        else:
+            specialist = load_specialist(
+                SPECIALISTS[spec_id]["path"], app.state.device
+            )
+            check_compatibility(app.state.extractor, specialist)
+            specialists[spec_id] = specialist
+            print(f"Specialist '{spec_id}' loaded.")
+            while len(specialists) > MAX_LOADED_SPECIALISTS:
+                evicted_id, _ = specialists.popitem(last=False)
+                print(f"Specialist '{evicted_id}' evicted.")
+        return specialists[spec_id]
 
 
 def cleanup_old_jobs(max_age_seconds = 18000, output_dir="/tmp/jobs"):
@@ -59,10 +105,12 @@ async def startup():
     """ Initializes models and sets application state to ready. """
     print("Loading models...")
     device = "cuda:0" if cuda.is_available() else "cpu"
+    app.state.device = device
     app.state.detector = load_model(device)
     app.state.detector_cpu = load_model_cpu()
     app.state.classifier = load_classifier(device)
-
+    app.state.extractor = None
+    app.state.specialists = OrderedDict()
     app.state.ready = True
     print("READY")
 
@@ -75,10 +123,27 @@ def health():
     return JSONResponse(status_code=503, content={"status": "loading"})
 
 
+@app.get("/specialists")
+def list_specialists():
+    """Lists the available specialists and wether they are loaded in memory."""
+    return {
+        "specialists": [
+            {
+                "id": spec_id,
+                "name": info["name"],
+                "description": info["description"],
+                "loaded": spec_id in app.state.specialists
+            }
+            for spec_id, info in SPECIALISTS.items()
+        ]
+    }
+
+
 @app.post("/upload")
 async def upload_zip(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    specialist_id: str | None = Form(None),
     output_dir="/tmp/jobs"
 ):
     """Extracts zip, runs inference, and returns detection results."""
@@ -86,6 +151,12 @@ async def upload_zip(
 
     if not file.filename.endswith(".zip"):
         return {"status": "notzipformat"}
+
+    specialist = None
+    if specialist_id:
+        specialist = get_specialist(specialist_id)
+        if specialist is None:
+            return {"status": "unknownspecialist"}
 
     job_id = str(uuid.uuid4())
     job_path = os.path.join(output_dir, job_id)
@@ -109,7 +180,8 @@ async def upload_zip(
                     i,
                     job_path,
                     job_id,
-                    app.state
+                    app.state,
+                    specialist
                 )
                 results.append(img_results)
 
