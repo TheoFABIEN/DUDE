@@ -1,4 +1,15 @@
 <script setup>
+defineProps({
+    specialist: {
+        type: Object,
+        default: null
+    },
+    isLoading: {
+        type: Boolean,
+        default: false
+    }
+})
+
 const emits = defineEmits([
   'openSpecialistModal'
 ])
@@ -15,8 +26,16 @@ function showSpecialistModal() {
         </button>
         to unlock improved performances for a given taxon.
 
-        <div style="padding-top: 20px; text-align: right; font-style: italic;">
-            No specialist selected.
+        <div class="specialist-selection">
+            <template v-if="isLoading">
+                Loading {{ specialist?.name }} specialist...
+            </template>
+            <template v-else-if="specialist">
+                Selected specialist: {{ specialist.name }}
+            </template>
+            <template v-else>
+                No specialist selected.
+            </template>
         </div>
     </div>
 </template>
@@ -24,5 +43,10 @@ function showSpecialistModal() {
 <style scoped>
 #text-zone {
     margin: 20px;
+}
+.specialist-selection {
+    padding-top: 20px;
+    text-align: right;
+    font-style: italic;
 }
 </style>

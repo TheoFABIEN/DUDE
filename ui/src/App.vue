@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue'
-import { uploadZip } from './services/api'
+import { ref, computed } from 'vue'
+import { uploadZip, getSpecialists, loadSpecialist } from './services/api'
 import HeaderBar from '@/components/HeaderBar.vue'
 import UploadZone from '@/components/UploadZone.vue'
 import ResultsPanel from '@/components/ResultsPanel.vue'
@@ -9,15 +9,44 @@ import SettingsModal from '@/components/SettingsModal.vue'
 import ClassifOptions from './components/ClassifOptions.vue'
 import SpecialistModal from './components/SpecialistModal.vue'
 
+const isSpecialistLoading = ref(false)
+const specialists = ref([])
+const specialistId = ref(null)
 const results = ref(null)
 const isDownloadModalOpen = ref(false)
 const isSettingsModalOpen = ref(false)
 const isSpecialistModalOpen = ref(false)
+const selectedSpecialist = computed(
+  () => specialists.value.find(s => s.id === specialistId.value) ?? null
+)
 
 async function handleUpload(file) {
   results.value = { status: 'uploading' }
-  const response = await uploadZip(file)
+  const response = await uploadZip(file, specialistId.value)
   results.value = response
+}
+
+async function selectSpecialist(id) {
+  specialistId.value = id
+  closeSpecialistModal()
+  isSpecialistLoading.value = true
+  try {
+    await loadSpecialist(id)
+  } catch (error) {
+    console.error('Could not load specialist', error)
+    specialistId.value = null
+  } finally {
+    isSpecialistLoading.value = false
+  }
+}
+
+async function loadSpecialists() {
+  try {
+    specialists.value = await getSpecialists()
+  } catch (error) {
+    console.error('Could not load specialists', error)
+    specialists.value = []
+  }
 }
 
 function openDownloadModal() {isDownloadModalOpen.value = true}
@@ -26,7 +55,10 @@ function closeDownloadModal() {isDownloadModalOpen.value = false}
 function openSettingsModal() {isSettingsModalOpen.value = true}
 function closeSettingsModal() {isSettingsModalOpen.value = false}
 
-function openSpecialistModal() {isSpecialistModalOpen.value = true}
+function openSpecialistModal() {
+  loadSpecialists()
+  isSpecialistModalOpen.value = true
+}
 function closeSpecialistModal() {isSpecialistModalOpen.value = false}
 </script>
 
@@ -39,7 +71,11 @@ function closeSpecialistModal() {isSpecialistModalOpen.value = false}
         <UploadZone @files-uploaded="handleUpload"/>
       </div>
       <div class="upload-options-child" id="textbox-for-classif-options">
-        <ClassifOptions @openSpecialistModal="openSpecialistModal"/>
+        <ClassifOptions 
+          @openSpecialistModal="openSpecialistModal"
+          :specialist="selectedSpecialist"
+          :is-loading="isSpecialistLoading"
+        />
       </div>
     </div>
     <ResultsPanel :results="results" @openSettingsModal="openSettingsModal"/>
@@ -54,6 +90,8 @@ function closeSpecialistModal() {isSpecialistModalOpen.value = false}
     </SettingsModal>
     <SpecialistModal
       v-if="isSpecialistModalOpen"
+      :specialists="specialists"
+      @select="selectSpecialist"
       @close="closeSpecialistModal">
     </SpecialistModal>
   </div>

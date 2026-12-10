@@ -139,6 +139,17 @@ def list_specialists():
     }
 
 
+@app.post("/specialists/{spec_id}/load")
+def preload_specialist(spec_id: str):
+    """Loads a specialist (and open clip extractor if needed) in memory."""
+    if spec_id not in SPECIALISTS:
+        return JSONResponse(
+            status_code=404, content={"status": "unknownspecialist"}
+        )
+    get_specialist(spec_id)
+    return {"status": "loaded", "id": spec_id}
+
+
 @app.post("/upload")
 async def upload_zip(
     background_tasks: BackgroundTasks,
