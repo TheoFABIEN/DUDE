@@ -1,4 +1,4 @@
-name: Carabidae specialist
+name: Carabidae
 description: A carabidae expert, trained at UMR IGEPP.
 num_classes: 6
 version: 1.0

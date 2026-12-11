@@ -26,6 +26,7 @@ D.U.D.E. is a self-hosted web app that combines [Flat-Bug](https://github.com/da
 - [Quick start](#quick-start)
 - [GPU acceleration](#gpu-acceleration)
 - [Using the app](#using-the-app)
+- [D.U.D.E. specialists](#dude-specialists)
 - [Credits and citation](#credits-and-citation)
 
 ## Quick start
@@ -89,6 +90,23 @@ Review predictions:
 - delete a false positive
 
 > Edits live in your browser tab only. Refreshing the page or uploading a new zip discards them, so download your results before you leave.
+
+
+## D.U.D.E. specialists
+
+Specialists allow you to unlock improved performances for a specific taxon. These models are simple linear layers that take as input the Bioclip2 extracted embeddings.
+
+We tried to make it as simple as possible for you to integrate your own specialists into the app. To do that, first train your specialist linear layer (using Bioclip2 embeddings as input) and export it as `linear_head.pt`. Then, you will need to create a `config.yaml` file containing the following lines:
+
+```
+name:
+description:
+num_classes:
+version:
+author:
+contact:
+```
+Put those two files in a folder located in `backend/DUDE_specialists/`.
 
 ## Credits and citation
 
