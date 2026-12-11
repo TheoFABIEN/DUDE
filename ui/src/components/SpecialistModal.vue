@@ -33,7 +33,7 @@ function select(id) {
               @click="select(specialist.id)"
             />
             <div style="text-align: right; margin-top: 10px;">
-              <button id="close-button" @click="close">cancel</button>
+              <button id="close-button" @click="close">Cancel</button>
             </div>
         </div>
     </div>
@@ -54,6 +54,9 @@ function select(id) {
 #close-button {
     opacity: 0.4;
     background: none;
-    &:hover { opacity: 0.8; }
+    &:hover {
+        opacity: 0.8; 
+        color: var(--ui-amber);
+    }
 }
 </style>

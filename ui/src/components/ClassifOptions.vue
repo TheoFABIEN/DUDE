@@ -30,10 +30,7 @@ function reset() {emits('reset')}
             </template>
             <template v-else-if="specialist">
                 Selected specialist: {{ specialist.name }}
-                <button 
-                  @click="reset" 
-                  style="background: none; opacity: 0.4; &:hover {opacity: 0.8;}"
-                >
+                <button id="reset-button" @click="reset">
                   Reset
                 </button>
             </template>
@@ -48,6 +45,14 @@ function reset() {emits('reset')}
 <style scoped>
 #text-zone {
     margin: 20px;
+}
+#reset-button {
+    background: none;
+    opacity: 0.4;
+    &:hover {
+        opacity: 0.8;
+        color: var(--ui-amber);
+    }
 }
 .specialist-selection {
     padding-top: 20px;
