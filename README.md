@@ -106,7 +106,7 @@ version:
 author:
 contact:
 ```
-Put those two files in a folder located in `backend/DUDE_specialists/`.
+Put those two files inside a dedicated folder, in `backend/DUDE_specialists/`.
 
 ## Credits and citation
 
