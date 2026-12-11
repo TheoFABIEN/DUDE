@@ -49,6 +49,11 @@ async function loadSpecialists() {
   }
 }
 
+async function resetSpecialist() {
+  specialistId.value = null
+  isSpecialistLoading.value = false
+}
+
 function openDownloadModal() {isDownloadModalOpen.value = true}
 function closeDownloadModal() {isDownloadModalOpen.value = false}
 
@@ -73,6 +78,7 @@ function closeSpecialistModal() {isSpecialistModalOpen.value = false}
       <div class="upload-options-child" id="textbox-for-classif-options">
         <ClassifOptions 
           @openSpecialistModal="openSpecialistModal"
+          @reset="resetSpecialist"
           :specialist="selectedSpecialist"
           :is-loading="isSpecialistLoading"
         />

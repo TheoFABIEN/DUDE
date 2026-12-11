@@ -24,6 +24,7 @@ function select(id) {
 <template>
     <div class="modal-overlay" @click.self="close">
         <div class="modal">
+            <h2>D.U.D.E. specialists</h2>
             <div v-if="specialists.length === 0">No specialists found...</div>
             <SpecialistElement
               v-for="specialist in specialists"
@@ -31,6 +32,9 @@ function select(id) {
               :specialist="specialist"
               @click="select(specialist.id)"
             />
+            <div style="text-align: right; margin-top: 10px;">
+              <button id="close-button" @click="close">cancel</button>
+            </div>
         </div>
     </div>
 </template>
@@ -46,5 +50,10 @@ function select(id) {
     margin-top: 15px;
     display: flex;
     justify-content: space-around;
+}
+#close-button {
+    opacity: 0.4;
+    background: none;
+    &:hover { opacity: 0.8; }
 }
 </style>

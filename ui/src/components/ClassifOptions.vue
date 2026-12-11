@@ -10,13 +10,11 @@ defineProps({
     }
 })
 
-const emits = defineEmits([
-  'openSpecialistModal'
-])
-function showSpecialistModal() {
-  emits('openSpecialistModal')
-}
+const emits = defineEmits(['openSpecialistModal', 'reset'])
+function showSpecialistModal() {emits('openSpecialistModal')}
+function reset() {emits('reset')}
 </script>
+
 
 <template>
     <div id="text-zone">
@@ -32,6 +30,12 @@ function showSpecialistModal() {
             </template>
             <template v-else-if="specialist">
                 Selected specialist: {{ specialist.name }}
+                <button 
+                  @click="reset" 
+                  style="background: none; opacity: 0.4; &:hover {opacity: 0.8;}"
+                >
+                  Reset
+                </button>
             </template>
             <template v-else>
                 No specialist selected.
@@ -39,6 +43,7 @@ function showSpecialistModal() {
         </div>
     </div>
 </template>
+
 
 <style scoped>
 #text-zone {
