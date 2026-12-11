@@ -22,18 +22,12 @@ from flatbug_detection import load_model, load_model_cpu
 from bioclip_classification import load_classifier
 from specialist_classification import (load_open_clip_embeddings_extractor,
     load_specialist, check_compatibility)
+from specialist_discovery import discover_specialists
 from utils import natural_sort_key, process_single_image, generate_coco, generate_default
 
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SPECIALISTS = {
-    "carabidae": {
-        "name": "Carabidae",
-        "description": "A Carabidae specialist trained by the Demecol team.",
-        "path": os.path.join(
-            BASE_DIR, "DUDE_specialists", "Carabidae_specialist", "linear_head.pt"
-        )
-    }
-}
+SPECIALISTS_DIR = os.getenv("DUDE_SPECIALISTS_DIR", os.path.join(BASE_DIR, "DUDE_specialists"))
 MAX_LOADED_SPECIALISTS = max(1, int(os.getenv("DUDE_MAX_LOADED_SPECIALISTS", "3")))
 
 os.makedirs("/tmp/jobs", exist_ok = True)
@@ -58,7 +52,8 @@ def get_specialist(spec_id):
     MAX_LOADED_SPECIALISTS are loaded, the least recently used is evicted.
     Returns None if the id is unknown.
     """
-    if spec_id not in SPECIALISTS:
+    info = app.state.available_specialists.get(spec_id)
+    if info is None:
         return None
     with _load_lock:
         if app.state.extractor is None:
@@ -67,12 +62,16 @@ def get_specialist(spec_id):
             )
         specialists = app.state.specialists
         if spec_id in specialists:
-            specialists.move_to_end(spec_id)  # now the most recently used
+            specialists.move_to_end(spec_id)
         else:
-            specialist = load_specialist(
-                SPECIALISTS[spec_id]["path"], app.state.device
-            )
+            specialist = load_specialist(info["path"], app.state.device)
             check_compatibility(app.state.extractor, specialist)
+            expected = info["num_classes"]
+            if expected is not None and expected != len(specialist.classes):
+                raise ValueError(
+                    f"'{spec_id}': config says {expected} classes, "
+                    f"weights have {len(specialist.classes)}."
+                )
             specialists[spec_id] = specialist
             print(f"Specialist '{spec_id}' loaded.")
             while len(specialists) > MAX_LOADED_SPECIALISTS:
@@ -111,6 +110,8 @@ async def startup():
     app.state.classifier = load_classifier(device)
     app.state.extractor = None
     app.state.specialists = OrderedDict()
+    app.state.available_specialists = discover_specialists(SPECIALISTS_DIR)
+    print(f"{len(app.state.available_specialists)} specialists found.")
     app.state.ready = True
     print("READY")
 
@@ -130,11 +131,10 @@ def list_specialists():
         "specialists": [
             {
                 "id": spec_id,
-                "name": info["name"],
-                "description": info["description"],
+                **{k: v for k, v in info.items() if k != "path"},
                 "loaded": spec_id in app.state.specialists
             }
-            for spec_id, info in SPECIALISTS.items()
+            for spec_id, info in app.state.available_specialists.items()
         ]
     }
 
@@ -142,7 +142,7 @@ def list_specialists():
 @app.post("/specialists/{spec_id}/load")
 def preload_specialist(spec_id: str):
     """Loads a specialist (and open clip extractor if needed) in memory."""
-    if spec_id not in SPECIALISTS:
+    if get_specialist(spec_id) is None:
         return JSONResponse(
             status_code=404, content={"status": "unknownspecialist"}
         )
