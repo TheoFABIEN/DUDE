@@ -21,7 +21,7 @@ EMBED_BATCH = 64
 
 # Label of the catch-all class used during training. A prediction with this
 # label (or None) must be re-routed to vanilla Bioclip2 by the caller.
-OUT_OF_SCOPE_LABEL = "Autre"
+OUT_OF_SCOPE_LABEL = "Other"
 
 
 @dataclass
