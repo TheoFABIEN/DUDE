@@ -17,6 +17,7 @@ from fastapi import FastAPI, File, Form, UploadFile, BackgroundTasks
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.concurrency import run_in_threadpool
 
 from flatbug_detection import load_model, load_model_cpu
 from bioclip_classification import load_classifier
@@ -29,6 +30,8 @@ from utils import natural_sort_key, process_single_image, generate_coco, generat
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SPECIALISTS_DIR = os.getenv("DUDE_SPECIALISTS_DIR", os.path.join(BASE_DIR, "DUDE_specialists"))
 MAX_LOADED_SPECIALISTS = max(1, int(os.getenv("DUDE_MAX_LOADED_SPECIALISTS", "3")))
+MAX_CONCURRENT_JOBS = max(1, int(os.getenv("DUDE_MAX_CONCURRENT_JOBS", "1")))
+_job_slots = threading.Semaphore(MAX_CONCURRENT_JOBS)
 
 os.makedirs("/tmp/jobs", exist_ok = True)
 
@@ -99,6 +102,27 @@ def cleanup_old_jobs(max_age_seconds = 18000, output_dir="/tmp/jobs"):
                 print(f"GC: Error while cleaning {item_path}: {e}")
 
 
+def run_inference(zip_path, tmpdir, job_path, job_id, specialist_id):
+    """
+    Blocking part of an upload (unzip, detection, classification). Runs in a
+    worker thread, so that the server keeps answering other requests.
+    """
+    with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+        zip_ref.extractall(tmpdir)
+
+    results = []
+    with _job_slots:
+        specialist = get_specialist(specialist_id) if specialist_id else None
+        files = sorted(os.listdir(tmpdir), key=natural_sort_key)
+        for i, fname in enumerate(files):
+            fpath = os.path.join(tmpdir, fname)
+            if fname.lower().endswith((".png", ".jpg", ".jpeg")):
+                results.append(process_single_image(
+                    fpath, i, job_path, job_id, app.state, specialist
+                ))
+    return results
+
+
 @app.on_event("startup")
 async def startup():
     """ Initializes models and sets application state to ready. """
@@ -163,43 +187,27 @@ async def upload_zip(
     if not file.filename.endswith(".zip"):
         return {"status": "notzipformat"}
 
-    specialist = None
-    if specialist_id:
-        specialist = get_specialist(specialist_id)
-        if specialist is None:
-            return {"status": "unknownspecialist"}
+    if specialist_id and specialist_id not in app.state.available_specialists:
+        return {"status": "unknownspecialist"}
 
     job_id = str(uuid.uuid4())
     job_path = os.path.join(output_dir, job_id)
     os.makedirs(job_path, exist_ok=True)
 
-    results = []
     with tempfile.TemporaryDirectory() as tmpdir:
         zip_path = os.path.join(tmpdir, "upload.zip")
         with open(zip_path, "wb") as buffer:
             buffer.write(await file.read())
 
-        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-            zip_ref.extractall(tmpdir)
-
-        files = sorted(os.listdir(tmpdir), key=natural_sort_key)
-        for i, fname in enumerate(files):
-            fpath = os.path.join(tmpdir, fname)
-            if fname.lower().endswith((".png", ".jpg", ".jpeg")):
-                img_results = process_single_image(
-                    fpath,
-                    i,
-                    job_path,
-                    job_id,
-                    app.state,
-                    specialist
-                )
-                results.append(img_results)
+        results = await run_in_threadpool(
+            run_inference, zip_path, tmpdir, job_path, job_id, specialist_id
+        )
 
     if not results:
         return {"status": "novalidinput"}
 
     return {"status": "done", "pred_output": results}
+
 
 
 @app.post("/download")
