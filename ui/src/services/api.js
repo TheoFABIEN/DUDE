@@ -1,17 +1,25 @@
 export const BASE_URL = "/api"
 
-export async function uploadZip(file, specialistId = null) {
+export async function uploadZip(file, specialistId = null, requestId = null) {
   const formData = new FormData()
   formData.append('file', file)
   if (specialistId) {
     formData.append('specialist_id', specialistId)
   }
+  if (requestId) {
+    formData.append('request_id', requestId)
+  }
   const response = await fetch(`${BASE_URL}/upload`, {
     method: 'POST',
     body: formData
   })
-
   return response.json()
+}
+
+export async function getRequestState(requestId) {
+  const response = await fetch(`${BASE_URL}/requests/${requestId}`)
+  const data = await response.json()
+  return data.state
 }
 
 export async function downloadResults(results, format) {

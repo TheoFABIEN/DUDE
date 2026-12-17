@@ -5,6 +5,7 @@ ZIP uploads.
 """
 
 import time
+import re
 import zipfile
 import os
 import shutil
@@ -30,6 +31,8 @@ from utils import natural_sort_key, process_single_image, generate_coco, generat
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SPECIALISTS_DIR = os.getenv("DUDE_SPECIALISTS_DIR", os.path.join(BASE_DIR, "DUDE_specialists"))
 MAX_LOADED_SPECIALISTS = max(1, int(os.getenv("DUDE_MAX_LOADED_SPECIALISTS", "3")))
+REQUEST_STATES = {}  # request_id -> "queued" | "running"
+VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 MAX_CONCURRENT_JOBS = max(1, int(os.getenv("DUDE_MAX_CONCURRENT_JOBS", "1")))
 _job_slots = threading.Semaphore(MAX_CONCURRENT_JOBS)
 
@@ -102,7 +105,7 @@ def cleanup_old_jobs(max_age_seconds = 18000, output_dir="/tmp/jobs"):
                 print(f"GC: Error while cleaning {item_path}: {e}")
 
 
-def run_inference(zip_path, tmpdir, job_path, job_id, specialist_id):
+def run_inference(zip_path, tmpdir, job_path, job_id, specialist_id, request_id):
     """
     Blocking part of an upload (unzip, detection, classification). Runs in a
     worker thread, so that the server keeps answering other requests.
@@ -112,6 +115,8 @@ def run_inference(zip_path, tmpdir, job_path, job_id, specialist_id):
 
     results = []
     with _job_slots:
+        if request_id:
+            REQUEST_STATES[request_id] = "running"
         specialist = get_specialist(specialist_id) if specialist_id else None
         files = sorted(os.listdir(tmpdir), key=natural_sort_key)
         for i, fname in enumerate(files):
@@ -148,6 +153,12 @@ def health():
     return JSONResponse(status_code=503, content={"status": "loading"})
 
 
+@app.get("/requests/{request_id}")
+def request_state(request_id: str):
+    """ State of an upload: queued, running, or unknown. """
+    return {"state": REQUEST_STATES.get(request_id, "unknown")}
+
+
 @app.get("/specialists")
 def list_specialists():
     """Lists the available specialists and wether they are loaded in memory."""
@@ -179,6 +190,7 @@ async def upload_zip(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     specialist_id: str | None = Form(None),
+    request_id: str | None = Form(None),
     output_dir="/tmp/jobs"
 ):
     """Extracts zip, runs inference, and returns detection results."""
@@ -194,14 +206,22 @@ async def upload_zip(
     job_path = os.path.join(output_dir, job_id)
     os.makedirs(job_path, exist_ok=True)
 
+    if request_id and not VALID_REQUEST_ID.match(request_id):
+        request_id = None
+
     with tempfile.TemporaryDirectory() as tmpdir:
         zip_path = os.path.join(tmpdir, "upload.zip")
         with open(zip_path, "wb") as buffer:
             buffer.write(await file.read())
 
-        results = await run_in_threadpool(
-            run_inference, zip_path, tmpdir, job_path, job_id, specialist_id
-        )
+        if request_id:
+            REQUEST_STATES[request_id] = "queued"
+        try:
+            results = await run_in_threadpool(
+                run_inference, zip_path, tmpdir, job_path, job_id, specialist_id, request_id
+            )
+        finally:
+            REQUEST_STATES.pop(request_id, None) 
 
     if not results:
         return {"status": "novalidinput"}

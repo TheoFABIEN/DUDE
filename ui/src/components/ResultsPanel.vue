@@ -98,6 +98,8 @@ onUnmounted(() => {
 
     <div class="loader" v-else-if="results?.status === 'uploading'">
     </div>
+    <div class="loader loader-waiting" v-else-if="results?.status === 'waiting'">
+    </div>
 
     <div v-else-if="results?.status === 'done'">
       <ImageViewer 
@@ -160,6 +162,9 @@ button {
 }
 .loader:before {
   content:"Loading..."
+}
+.loader-waiting:before {
+  content:"Waiting for other jobs to end...";
 }
 @keyframes l2 {to{background-size: 100% 3px}}
 

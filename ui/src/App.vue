@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { uploadZip, getSpecialists, loadSpecialist } from './services/api'
+import { uploadZip, getSpecialists, loadSpecialist, getRequestState } from './services/api'
 import HeaderBar from '@/components/HeaderBar.vue'
 import UploadZone from '@/components/UploadZone.vue'
 import ResultsPanel from '@/components/ResultsPanel.vue'
@@ -20,10 +20,29 @@ const selectedSpecialist = computed(
   () => specialists.value.find(s => s.id === specialistId.value) ?? null
 )
 
+function makeRequestId() {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+}
+
 async function handleUpload(file) {
+  const requestId = makeRequestId()
+  let finished = false
   results.value = { status: 'uploading' }
-  const response = await uploadZip(file, specialistId.value)
-  results.value = response
+  const poll = setInterval(async () => {
+    try {
+      const state = await getRequestState(requestId)
+      if (finished) return
+      results.value = { status: state === 'queued' ? 'waiting' : 'uploading' }
+    } catch {
+      // ignore polling errors, the upload itself reports its own
+    }
+  }, 1500)
+  try {
+    results.value = await uploadZip(file, specialistId.value, requestId)
+  } finally {
+    finished = true
+    clearInterval(poll)
+  }
 }
 
 async function selectSpecialist(id) {
